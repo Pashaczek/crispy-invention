@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Křížovka – Malování Gabriel</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #FFFFFF;
+    --text: #2D2D2D;
+    --header-bg: #3D5A4C;
+    --accent: #5B8C5A;
+    --accent-dark: #3D5A4C;
+    --accent-light: #7BAF7A;
+    --accent-pale: #E8F0E8;
+    --success: #4A8C4A;
+    --success-light: #E8F5E8;
+    --cell-bg: #FFFFFF;
+    --cell-border: #C0CCBF;
+    --cell-active: #E0F0DF;
+    --cell-correct: #D4EAD4;
+    --cell-highlight: #EDF5ED;
+    --hint-bg: #F2F6F2;
+    --tajenka-bg: #F0F7E8;
+    --tajenka-border: #5B8C5A;
+    --muted: #6B7B6B;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Source Sans 3', 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  .page-header {
+    background: var(--header-bg);
+    padding: 28px 20px;
+    text-align: center;
+  }
+
+  .page-header h1 {
+    font-size: clamp(1.4rem, 3.5vw, 2rem);
+    font-weight: 800;
+    color: #FFFFFF;
+    letter-spacing: 0.01em;
+    margin-bottom: 6px;
+  }
+
+  .page-header p {
+    font-size: 0.95rem;
+    color: rgba(255,255,255,0.8);
+    max-width: 500px;
+    margin: 0 auto;
+    line-height: 1.5;
+  }
+
+  .crossword-container {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 24px 20px 40px;
+  }
+
+  .progress-bar {
+    width: 100%;
+    height: 5px;
+    background: var(--hint-bg);
+    border-radius: 3px;
+    margin: 0 0 28px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-light));
+    border-radius: 3px;
+    transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    width: 0%;
+  }
+
+  .game-area {
+    display: flex;
+    gap: 32px;
+    align-items: flex-start;
+  }
+
+  @media (max-width: 768px) {
+    .game-area { flex-direction: column; gap: 24px; }
+    .grid-outer { align-self: center; }
+  }
+
+  .grid-outer {
+    flex-shrink: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 8px;
+  }
+
+  /* Each grid row is a flex row: number gutter + cells */
+  .grid-row {
+    display: flex;
+    align-items: center;
+    height: 36px;
+  }
+
+  .row-number {
+    width: 24px;
+    flex-shrink: 0;
+    text-align: right;
+    padding-right: 5px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    line-height: 36px;
+    user-select: none;
+  }
+
+  .grid-cells {
+    display: flex;
+  }
+
+  .cell {
+    width: 36px;
+    height: 36px;
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .cell.empty { background: transparent; }
+
+  .cell.letter {
+    background: var(--cell-bg);
+    border: 1.5px solid var(--cell-border);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .cell.letter:hover { border-color: var(--accent); }
+
+  .cell.letter.active {
+    background: var(--cell-active);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(91,140,90,0.2);
+    z-index: 2;
+  }
+
+  .cell.letter.highlighted {
+    background: var(--cell-highlight);
+    border-color: var(--accent-light);
+  }
+
+  .cell.letter.correct {
+    background: var(--cell-correct);
+    border-color: var(--success);
+  }
+
+  /* Tajenka cells */
+  .cell.letter.tajenka {
+    background: var(--tajenka-bg);
+    border: 2.5px solid var(--tajenka-border);
+  }
+
+  .cell.letter.tajenka.active {
+    background: #D6EACC;
+    border-color: var(--accent-dark);
+    box-shadow: 0 0 0 3px rgba(91,140,90,0.25);
+  }
+
+  .cell.letter.tajenka.highlighted {
+    background: #E4F2DC;
+  }
+
+  .cell.letter.tajenka.correct {
+    background: #C0DFC0;
+    border-color: var(--success);
+  }
+
+  .cell input {
+    width: 100%;
+    height: 100%;
+    border: none;
+    background: transparent;
+    text-align: center;
+    font-size: 16px;
+    font-weight: 700;
+    font-family: 'DM Mono', monospace;
+    color: var(--text);
+    text-transform: uppercase;
+    outline: none;
+    caret-color: var(--accent);
+    padding: 0;
+  }
+
+  .cell.correct input { color: var(--success); }
+
+  .tajenka-legend {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    margin-left: 24px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .tajenka-legend .swatch {
+    width: 16px;
+    height: 16px;
+    background: var(--tajenka-bg);
+    border: 2.5px solid var(--tajenka-border);
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .clues-panel { flex: 1; min-width: 0; }
+
+  .clues-section h3 {
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid var(--hint-bg);
+  }
+
+  .clue {
+    padding: 8px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    margin-bottom: 3px;
+    font-size: 0.9rem;
+    line-height: 1.4;
+  }
+
+  .clue:hover { background: var(--hint-bg); }
+
+  .clue.active {
+    background: var(--accent-pale);
+    color: var(--accent-dark);
+    font-weight: 600;
+  }
+
+  .clue.solved {
+    color: var(--success);
+    text-decoration: line-through;
+    opacity: 0.7;
+  }
+
+  .clue-number {
+    font-family: 'DM Mono', monospace;
+    font-weight: 600;
+    margin-right: 6px;
+    color: var(--accent);
+  }
+
+  /* Coupon overlay */
+  .coupon-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(45,45,45,0.55);
+    backdrop-filter: blur(8px);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .coupon-overlay.show { display: flex; }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(40px) scale(0.95); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .coupon-card {
+    background: #FFFFFF;
+    border-radius: 16px;
+    padding: 48px 40px;
+    text-align: center;
+    max-width: 440px;
+    width: 90%;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.2);
+    animation: slideUp 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .coupon-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--accent-dark), var(--accent), var(--accent-light));
+  }
+
+  .coupon-emoji { font-size: 3.5rem; margin-bottom: 16px; display: block; }
+
+  .coupon-card h2 { font-size: 1.6rem; font-weight: 800; margin-bottom: 8px; color: var(--accent-dark); }
+
+  .coupon-card .subtitle { font-size: 1rem; color: var(--muted); margin-bottom: 24px; }
+
+  .coupon-code-box {
+    background: var(--success-light);
+    border: 2px dashed var(--success);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 24px;
+  }
+
+  .coupon-code-label {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .coupon-code {
+    font-family: 'DM Mono', monospace;
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--accent-dark);
+    letter-spacing: 0.1em;
+  }
+
+  .coupon-discount { font-size: 3rem; font-weight: 800; color: var(--accent); margin-bottom: 4px; }
+
+  .copy-btn {
+    background: var(--accent-dark);
+    color: white;
+    border: none;
+    padding: 14px 32px;
+    border-radius: 10px;
+    font-size: 1rem;
+    font-weight: 700;
+    font-family: 'Source Sans 3', sans-serif;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .copy-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(61,90,76,0.3); }
+  .copy-btn.copied { background: var(--text); }
+
+  .close-btn {
+    position: absolute;
+    top: 16px; right: 16px;
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    border: none;
+    background: var(--hint-bg);
+    color: var(--text);
+    font-size: 1.2rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .close-btn:hover { background: var(--cell-border); }
+
+  .check-btn {
+    display: block;
+    margin: 24px auto 0;
+    background: var(--accent-dark);
+    color: white;
+    border: none;
+    padding: 14px 36px;
+    border-radius: 10px;
+    font-size: 1rem;
+    font-weight: 700;
+    font-family: 'Source Sans 3', sans-serif;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .check-btn:hover {
+    background: #2F4A3C;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(61,90,76,0.3);
+  }
+
+  .status-msg {
+    text-align: center;
+    margin-top: 12px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    min-height: 24px;
+  }
+
+  .status-msg.error { color: #C0392B; }
+  .status-msg.partial { color: var(--accent-dark); }
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <h1>🎨 Křížovka malíře</h1>
+  <p>Vyluštěte 15 pojmů z malířského světa. Zvýrazněná pole tvoří tajenku — a ta vám odhalí slevový kupón!</p>
+</div>
+
+<div class="crossword-container">
+  <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+
+  <div class="game-area">
+    <div class="grid-outer">
+      <div id="gridContainer"></div>
+      <div class="tajenka-legend">
+        <span class="swatch"></span>
+        Tajenka ↓
+      </div>
+    </div>
+    <div class="clues-panel" id="cluesPanel"></div>
+  </div>
+
+  <button class="check-btn" id="checkBtn">✓ Zkontrolovat křížovku</button>
+  <div class="status-msg" id="statusMsg"></div>
+</div>
+
+<div class="coupon-overlay" id="couponOverlay">
+  <div class="coupon-card">
+    <button class="close-btn" id="closeBtn">×</button>
+    <span class="coupon-emoji">🎉</span>
+    <div class="coupon-discount">−10 %</div>
+    <h2>Gratulujeme!</h2>
+    <p class="subtitle">Tajenka je <strong>MALOVÁNÍ GABRIEL</strong>! Tady je váš slevový kupón:</p>
+    <div class="coupon-code-box">
+      <div class="coupon-code-label">Slevový kód</div>
+      <div class="coupon-code" id="couponCode">MALIR2026</div>
+    </div>
+    <button class="copy-btn" id="copyBtn">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+      Kopírovat kód
+    </button>
+  </div>
+</div>
+
+<script>
+const TAJENKA_COL = 4;
+
+const GRID_WORDS = [
+  { id:1,  letters:"MRIZKA",     row:0,  col:4,  tajIdx:0, clue:"Co se dává do kýble, aby se z válečku stáhla barva?" },
+  { id:2,  letters:"SADRA",      row:1,  col:3,  tajIdx:1, clue:"Materiál na opravy děr a prasklin ve zdi" },
+  { id:3,  letters:"LEPENKA",    row:2,  col:4,  tajIdx:0, clue:"Čím chráníš podlahu při malování?" },
+  { id:4,  letters:"ODSTIN",     row:3,  col:4,  tajIdx:0, clue:"Jak se říká konkrétní barvě (např. bílá, šedá…)?" },
+  { id:5,  letters:"VALECEK",    row:4,  col:4,  tajIdx:0, clue:"Hlavní nástroj na malování velkých ploch" },
+  { id:6,  letters:"NATER",      row:5,  col:3,  tajIdx:1, clue:"Jedna vrstva barvy na zdi" },
+  { id:7,  letters:"PENETRACE",  row:6,  col:2,  tajIdx:2, clue:"Co se dává na zeď před malováním, aby barva držela?" },
+  { id:8,  letters:"MISTNOST",   row:7,  col:3,  tajIdx:1, clue:"Kde se vlastně maluje? 😊" },
+  { id:9,  letters:"IGELIT",     row:8,  col:3,  tajIdx:1, clue:"Čím zakrýváš nábytek" },
+  { id:10, letters:"OSKRABANI",  row:9,  col:0,  tajIdx:4, clue:"Co se dělá se starou malbou před novou?" },
+  { id:11, letters:"BARVA",      row:10, col:4,  tajIdx:0, clue:"Co jde na zeď" },
+  { id:12, letters:"ZAKRYTI",    row:11, col:1,  tajIdx:3, clue:"Schopnost barvy překrýt podklad" },
+  { id:13, letters:"IZOLACE",    row:12, col:4,  tajIdx:0, clue:"Ochrana proti vlhkosti nebo skvrnám" },
+  { id:14, letters:"STETEC",     row:13, col:1,  tajIdx:3, clue:"Nástroj na rohy a detaily" },
+  { id:15, letters:"LATEXOVANI", row:14, col:4,  tajIdx:0, clue:"Druh omyvatelné barvy" },
+];
+
+// Build grid data
+const ROWS = 15;
+let maxC = 0;
+GRID_WORDS.forEach(w => { maxC = Math.max(maxC, w.col + w.letters.length); });
+const COLS = maxC;
+
+let gridData = [];
+for (let r = 0; r < ROWS; r++) {
+  gridData[r] = [];
+  for (let c = 0; c < COLS; c++) {
+    gridData[r][c] = { empty: true, letter: null, wordIds: [], isTajenka: false };
+  }
+}
+
+// Word number per row (each word starts on its own row)
+const rowWordId = {};
+GRID_WORDS.forEach(w => {
+  rowWordId[w.row] = w.id;
+  for (let i = 0; i < w.letters.length; i++) {
+    const c = w.col + i;
+    gridData[w.row][c].empty = false;
+    gridData[w.row][c].letter = w.letters[i];
+    gridData[w.row][c].wordIds.push(w.id);
+    if (i === w.tajIdx) gridData[w.row][c].isTajenka = true;
+  }
+});
+
+// Find used column range
+let minCol = COLS, maxCol2 = 0;
+for (let r = 0; r < ROWS; r++)
+  for (let c = 0; c < COLS; c++)
+    if (!gridData[r][c].empty) { minCol = Math.min(minCol, c); maxCol2 = Math.max(maxCol2, c); }
+
+// Render grid — row by row with number gutter
+const container = document.getElementById('gridContainer');
+const inputs = {};
+let activeWordId = null;
+
+for (let r = 0; r < ROWS; r++) {
+  const rowDiv = document.createElement('div');
+  rowDiv.className = 'grid-row';
+
+  // Number gutter
+  const numDiv = document.createElement('div');
+  numDiv.className = 'row-number';
+  numDiv.textContent = rowWordId[r] !== undefined ? rowWordId[r] : '';
+  rowDiv.appendChild(numDiv);
+
+  // Cells
+  const cellsDiv = document.createElement('div');
+  cellsDiv.className = 'grid-cells';
+
+  for (let c = minCol; c <= maxCol2; c++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    const data = gridData[r][c];
+
+    if (data.empty) {
+      cell.classList.add('empty');
+    } else {
+      cell.classList.add('letter');
+      if (data.isTajenka) cell.classList.add('tajenka');
+      cell.dataset.row = r;
+      cell.dataset.col = c;
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 1;
+      input.dataset.row = r;
+      input.dataset.col = c;
+      input.setAttribute('autocomplete', 'off');
+      input.setAttribute('autocorrect', 'off');
+      input.setAttribute('autocapitalize', 'characters');
+      input.setAttribute('spellcheck', 'false');
+      cell.appendChild(input);
+
+      const key = `${r}-${c}`;
+      inputs[key] = { input, cell, data };
+
+      input.addEventListener('focus', () => onFocus(r, c));
+      input.addEventListener('input', (e) => onInput(e, r, c));
+      input.addEventListener('keydown', (e) => onKeydown(e, r, c));
+      cell.addEventListener('click', () => input.focus());
+    }
+
+    cellsDiv.appendChild(cell);
+  }
+
+  rowDiv.appendChild(cellsDiv);
+  container.appendChild(rowDiv);
+}
+
+// Render clues
+const cluesPanel = document.getElementById('cluesPanel');
+const section = document.createElement('div');
+section.className = 'clues-section';
+section.innerHTML = '<h3>Nápovědy</h3>';
+
+GRID_WORDS.forEach(w => {
+  const clue = document.createElement('div');
+  clue.className = 'clue';
+  clue.id = `clue-${w.id}`;
+  clue.innerHTML = `<span class="clue-number">${w.id}.</span>${w.clue}`;
+  clue.addEventListener('click', () => focusWord(w.id));
+  section.appendChild(clue);
+});
+
+cluesPanel.appendChild(section);
+
+// ===== Interaction =====
+function focusWord(wordId) {
+  const w = GRID_WORDS.find(x => x.id === wordId);
+  if (!w) return;
+  activeWordId = wordId;
+  highlightWord(wordId);
+  for (let i = 0; i < w.letters.length; i++) {
+    const key = `${w.row}-${w.col + i}`;
+    if (inputs[key] && !inputs[key].input.value) { inputs[key].input.focus(); return; }
+  }
+  const key = `${w.row}-${w.col}`;
+  if (inputs[key]) inputs[key].input.focus();
+}
+
+function highlightWord(wordId) {
+  Object.values(inputs).forEach(({ cell }) => cell.classList.remove('active', 'highlighted'));
+  document.querySelectorAll('.clue').forEach(c => c.classList.remove('active'));
+  if (!wordId) return;
+  const w = GRID_WORDS.find(x => x.id === wordId);
+  if (!w) return;
+  for (let i = 0; i < w.letters.length; i++) {
+    const key = `${w.row}-${w.col + i}`;
+    if (inputs[key]) inputs[key].cell.classList.add('highlighted');
+  }
+  const clueEl = document.getElementById(`clue-${wordId}`);
+  if (clueEl) { clueEl.classList.add('active'); clueEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+}
+
+function onFocus(r, c) {
+  const data = gridData[r][c];
+  if (data.wordIds.length >= 1 && !data.wordIds.includes(activeWordId)) {
+    activeWordId = data.wordIds[0];
+  }
+  highlightWord(activeWordId);
+  const key = `${r}-${c}`;
+  if (inputs[key]) inputs[key].cell.classList.add('active');
+}
+
+function onInput(e, r, c) {
+  const val = e.target.value;
+  if (val.length > 0) {
+    e.target.value = val.charAt(val.length - 1).toUpperCase();
+    moveToNext(r, c);
+  }
+  updateProgress();
+}
+
+function onKeydown(e, r, c) {
+  if (e.key === 'Backspace') {
+    const key = `${r}-${c}`;
+    if (inputs[key] && !inputs[key].input.value) { e.preventDefault(); moveToPrev(r, c); }
+  } else if (e.key === 'ArrowRight') { e.preventDefault(); moveDir(r, c, 0, 1); }
+  else if (e.key === 'ArrowLeft')  { e.preventDefault(); moveDir(r, c, 0, -1); }
+  else if (e.key === 'ArrowDown')  { e.preventDefault(); moveDir(r, c, 1, 0); }
+  else if (e.key === 'ArrowUp')    { e.preventDefault(); moveDir(r, c, -1, 0); }
+  else if (e.key === 'Tab') {
+    e.preventDefault();
+    const ids = GRID_WORDS.map(w => w.id);
+    const curIdx = ids.indexOf(activeWordId);
+    const next = e.shiftKey
+      ? ids[(curIdx - 1 + ids.length) % ids.length]
+      : ids[(curIdx + 1) % ids.length];
+    focusWord(next);
+  }
+}
+
+function moveToNext(r, c) {
+  if (!activeWordId) return;
+  const w = GRID_WORDS.find(x => x.id === activeWordId);
+  if (!w) return;
+  const nc = c + 1;
+  const key = `${r}-${nc}`;
+  if (inputs[key] && nc < w.col + w.letters.length) inputs[key].input.focus();
+}
+
+function moveToPrev(r, c) {
+  if (!activeWordId) return;
+  const w = GRID_WORDS.find(x => x.id === activeWordId);
+  if (!w) return;
+  const nc = c - 1;
+  const key = `${r}-${nc}`;
+  if (inputs[key] && nc >= w.col) { inputs[key].input.focus(); inputs[key].input.value = ''; }
+}
+
+function moveDir(r, c, dr, dc) {
+  const key = `${r + dr}-${c + dc}`;
+  if (inputs[key]) inputs[key].input.focus();
+}
+
+// ===== Progress & Checking =====
+function updateProgress() {
+  let filled = 0, total = 0;
+  Object.values(inputs).forEach(({ input }) => { total++; if (input.value) filled++; });
+  document.getElementById('progressFill').style.width = Math.round((filled / total) * 100) + '%';
+}
+
+function stripDiacritics(str) {
+  const map = { 'Á':'A','Č':'C','Ď':'D','É':'E','Ě':'E','Í':'I','Ň':'N','Ó':'O','Ř':'R','Š':'S','Ť':'T','Ú':'U','Ů':'U','Ý':'Y','Ž':'Z' };
+  return str.split('').map(ch => map[ch] || ch).join('');
+}
+
+function checkPuzzle() {
+  let allCorrect = true, solvedCount = 0;
+
+  GRID_WORDS.forEach(w => {
+    let wordCorrect = true, wordFilled = true;
+    for (let i = 0; i < w.letters.length; i++) {
+      const key = `${w.row}-${w.col + i}`;
+      if (!inputs[key]) continue;
+      const uv = stripDiacritics(inputs[key].input.value.toUpperCase());
+      if (!uv) { wordFilled = false; wordCorrect = false; }
+      else if (uv !== w.letters[i]) wordCorrect = false;
+    }
+    if (wordCorrect && wordFilled) {
+      solvedCount++;
+      for (let i = 0; i < w.letters.length; i++) {
+        const key = `${w.row}-${w.col + i}`;
+        if (inputs[key]) { inputs[key].cell.classList.add('correct'); inputs[key].input.readOnly = true; }
+      }
+      const el = document.getElementById(`clue-${w.id}`);
+      if (el) el.classList.add('solved');
+    } else { allCorrect = false; }
+  });
+
+  const msg = document.getElementById('statusMsg');
+  if (allCorrect) {
+    msg.textContent = '';
+    document.getElementById('couponOverlay').classList.add('show');
+  } else if (solvedCount > 0) {
+    msg.className = 'status-msg partial';
+    msg.textContent = `Správně ${solvedCount} z ${GRID_WORDS.length} slov. Zkuste opravit zbývající!`;
+  } else {
+    msg.className = 'status-msg error';
+    msg.textContent = 'Zatím žádné slovo není správně. Zkuste to znovu!';
+  }
+  updateProgress();
+}
+
+document.getElementById('checkBtn').addEventListener('click', checkPuzzle);
+
+document.getElementById('closeBtn').addEventListener('click', () => {
+  document.getElementById('couponOverlay').classList.remove('show');
+});
+
+document.getElementById('couponOverlay').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) document.getElementById('couponOverlay').classList.remove('show');
+});
+
+document.getElementById('copyBtn').addEventListener('click', () => {
+  const code = document.getElementById('couponCode').textContent;
+  navigator.clipboard.writeText(code).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.innerHTML = '✓ Zkopírováno!';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg> Kopírovat kód';
+      btn.classList.remove('copied');
+    }, 2000);
+  });
+});
+</script>
+
+</body>
+</html>
